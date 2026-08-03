@@ -60,7 +60,9 @@ jobs:
           remove-haskell: 'true'
           remove-codeql: 'true'
           remove-docker-images: 'true'
-          root-reserve-mb: 2048
+          # IMPORTANT: don't go below 8 GB root reserve — apt needs space
+          # for its package database + extracted debs during apt-get install.
+          root-reserve-mb: 8192
           swap-size-mb: 1024
 
       - name: Show free disk space
@@ -327,6 +329,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_SHA: ${{ github.sha }}
           REF: ${{ github.ref_name }}
+          WORKFLOW: ${{ github.workflow }}
+          ATTEMPT: ${{ github.run_attempt }}
         with:
           filename: .github/ISSUE_TEMPLATE/build-failure.md
           update_existing: true
