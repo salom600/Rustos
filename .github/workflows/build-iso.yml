@@ -47,24 +47,30 @@ jobs:
 
     steps:
       # -------------------------------------------------------------------
-      # Disk space FIRST — Redox build needs ~14 GB; ubuntu-latest ships
-      # ~22 GB free after removing dotnet/Azure caches. This step MUST run
-      # before actions/checkout, otherwise the maximize-build-space action
-      # can wipe the checkout directory by reclaiming the workspace disk.
+      # Disk space — Redox build needs ~14 GB. ubuntu-latest ships ~88 GB
+      # free on /. We DON'T use easimon/maximize-build-space's LVM magic
+      # because Podman's storage driver has issues with the LVM-mounted
+      # build volume (fails with "io: read/write on closed pipe" when
+      # committing container layers).
+      #
+      # Instead we just remove a few large unneeded caches (dotnet, android,
+      # haskell) to free up extra headroom on /.
       # -------------------------------------------------------------------
-      - name: Maximize disk space (before checkout)
-        uses: easimon/maximize-build-space@v10
-        with:
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-          remove-codeql: 'true'
-          remove-docker-images: 'true'
-          # Reserve 16 GB for root — Podman still uses /var/lib/containers
-          # for some operations even with storage.conf override, and apt
-          # needs space for its package database.
-          root-reserve-mb: 16384
-          swap-size-mb: 1024
+      - name: Free up disk space on root
+        run: |
+          echo "=== Disk space before cleanup ==="
+          df -h /
+          # Remove unneeded large directories (same as maximize-build-space
+          # but without the LVM reshuffling that breaks Podman).
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/.ghcup /usr/local/share/gh /opt/hostedtoolcache \
+                      /usr/lib/fireworks /usr/share/swift 2>/dev/null || true
+          sudo apt-get clean
+          sudo apt-get autoremove -y
+          # Remove existing Docker images (we use Podman only)
+          sudo docker system prune -af --volumes 2>/dev/null || true
+          echo "=== Disk space after cleanup ==="
+          df -h /
 
       - name: Show free disk space
         run: df -h /
@@ -100,69 +106,20 @@ jobs:
       - name: Verify Podman
         run: podman --version && podman info --format '{{.Host.Security.Rootless}}'
 
-      # -------------------------------------------------------------------
-      # CRITICAL: Podman's default storage location is /var/lib/containers
-      # which lives on the root partition. After maximize-build-space,
-      # root has only ~100MB free. The Redox Podman container build tries
-      # to apt install ~50 packages (cmake, llvm, clang, ant, etc.) and
-      # fails with "No space left on device".
+      # Note: We previously tried to redirect Podman storage to a separate
+      # LVM volume via easimon/maximize-build-space, but Podman's overlay
+      # driver (and even vfs) failed with "io: read/write on closed pipe"
+      # when committing container layers on the LVM-mounted filesystem.
       #
-      # Fix: Configure rootless Podman to use the build volume
-      # (/home/runner/work/Rustos/Rustos which has 103 GB) for storage.
-      # -------------------------------------------------------------------
-      - name: Configure Podman storage to use build volume
+      # Now that we're using root's native filesystem (88 GB free after
+      # cleanup), Podman's default storage location (~/.local/share/containers)
+      # works fine without any storage.conf override.
+      - name: Show Podman storage info
         run: |
-          # Rootless Podman stores data in $HOME/.local/share/containers by
-          # default, which lives on root (only ~100MB free after maximize).
-          # Override storage.conf to put the graph on the 103 GB build volume.
-          #
-          # We use the 'vfs' storage driver instead of 'overlay' because:
-          #   - The build volume is on LVM/ext4 mounted under buildvg-buildlv
-          #   - Podman's overlay driver on this filesystem fails when copying
-          #     large files (e.g. llvm's libclang-cpp.so.14 ~100MB) with
-          #     "io: read/write on closed pipe" during layer commit.
-          #   - vfs is slower but reliable across all filesystems.
-          PODMAN_NEW="${GITHUB_WORKSPACE}/.podman-storage"
-          mkdir -p "${PODMAN_NEW}/run" "${PODMAN_NEW}/graph" "${PODMAN_NEW}/storage"
-          mkdir -p "${HOME}/.config/containers"
-          # Write storage.conf as a proper TOML file with quoted strings.
-          # (Python configparser writes unquoted values which Podman rejects
-          # with "expected value but found 'overlay' instead".)
-          {
-            printf '[storage]\n'
-            printf 'driver = "vfs"\n'
-            printf 'runroot = "%s/run"\n' "${PODMAN_NEW}"
-            printf 'graphroot = "%s/graph"\n' "${PODMAN_NEW}"
-            printf 'rootless_storage_path = "%s/storage"\n' "${PODMAN_NEW}"
-            printf '\n[storage.options]\n'
-            printf 'additionalimagestores = []\n'
-          } > "${HOME}/.config/containers/storage.conf"
-          echo "=== Podman storage config ==="
-          cat "${HOME}/.config/containers/storage.conf"
-          echo ""
-          echo "=== Disk space available for Podman ==="
-          df -h "${GITHUB_WORKSPACE}"
-          # Also force Podman to use the new XDG dirs (belt-and-suspenders)
-          echo "XDG_DATA_HOME=${GITHUB_WORKSPACE}/.local/share" >> "$GITHUB_ENV"
-          mkdir -p "${GITHUB_WORKSPACE}/.local/share"
-
-      - name: Verify Podman storage location
-        run: |
-          # Podman must NOT report a TOML parse error. If it does, the
-          # storage.conf is malformed and `make all` will fail later.
-          GRAPH_ROOT=$(podman info --format '{{.Store.GraphRoot}}' 2>&1 || true)
-          echo "Podman reported graph root: ${GRAPH_ROOT}"
-          echo "Expected graph root:       ${GITHUB_WORKSPACE}/.podman-storage/graph"
-          if echo "${GRAPH_ROOT}" | grep -qi "error\|expected value\|toml"; then
-            echo "::error::Podman storage.conf is malformed! Podman output:"
-            echo "::error::${GRAPH_ROOT}"
-            exit 1
-          fi
-          if ! echo "${GRAPH_ROOT}" | grep -q "podman-storage"; then
-            echo "::warning::Podman is not using the build volume. May run out of disk."
-            echo "::warning::Falling back to root storage (which has limited space)."
-          fi
-          echo "✅ Podman storage config OK."
+          echo "=== Podman default storage location ==="
+          podman info --format '{{.Store.GraphRoot}}'
+          echo "=== Disk space for Podman ==="
+          df -h ~/.local/share/containers 2>/dev/null || df -h /
 
       # -------------------------------------------------------------------
       # Clone upstream Redox OS.  We use a shallow clone with a pinned tag
