@@ -115,6 +115,13 @@ jobs:
           # Rootless Podman stores data in $HOME/.local/share/containers by
           # default, which lives on root (only ~100MB free after maximize).
           # Override storage.conf to put the graph on the 103 GB build volume.
+          #
+          # We use the 'vfs' storage driver instead of 'overlay' because:
+          #   - The build volume is on LVM/ext4 mounted under buildvg-buildlv
+          #   - Podman's overlay driver on this filesystem fails when copying
+          #     large files (e.g. llvm's libclang-cpp.so.14 ~100MB) with
+          #     "io: read/write on closed pipe" during layer commit.
+          #   - vfs is slower but reliable across all filesystems.
           PODMAN_NEW="${GITHUB_WORKSPACE}/.podman-storage"
           mkdir -p "${PODMAN_NEW}/run" "${PODMAN_NEW}/graph" "${PODMAN_NEW}/storage"
           mkdir -p "${HOME}/.config/containers"
@@ -123,7 +130,7 @@ jobs:
           # with "expected value but found 'overlay' instead".)
           {
             printf '[storage]\n'
-            printf 'driver = "overlay"\n'
+            printf 'driver = "vfs"\n'
             printf 'runroot = "%s/run"\n' "${PODMAN_NEW}"
             printf 'graphroot = "%s/graph"\n' "${PODMAN_NEW}"
             printf 'rootless_storage_path = "%s/storage"\n' "${PODMAN_NEW}"
