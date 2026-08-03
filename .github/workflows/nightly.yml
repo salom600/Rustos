@@ -87,7 +87,7 @@ jobs:
 
       # Rolling nightly release — overwrite the same `nightly` tag daily.
       - name: Publish to nightly release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: nightly
           name: "RustOS Nightly (${{ env.NIGHTLY_DATE }})"
