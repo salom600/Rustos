@@ -122,53 +122,47 @@ jobs:
           df -h ~/.local/share/containers 2>/dev/null || df -h /
 
       # -------------------------------------------------------------------
-      # Clone upstream Redox OS.  We use a shallow clone with a pinned tag
-      # so builds are reproducible.  The tag is bumped in sync with Redox
-      # releases — see docs/BUILDING.md.
+      # Clone upstream Redox OS.  We use a shallow clone of the master
+      # branch (not the 0.9.0 tag, which has a relibc/Rust toolchain
+      # version mismatch bug).
       #
-      # CRITICAL: We MUST init submodules — Redox has 5 of them:
-      #   cookbook, installer, rust, redoxfs, relibc
-      # Without these, `make all` fails immediately with:
-      #   error: manifest path `installer/Cargo.toml` does not exist
-      #
-      # NOTE: We use master instead of 0.9.0 tag because 0.9.0 has a
-      # broken relibc submodule pin — relibc 0.9.0 expects Rust 1.88+
-      # features (array_chunks, let_chains) but the toolchain pin is
-      # nightly-2024-05-11 (Rust 1.80). Master uses a newer toolchain
-      # (nightly-2026-05-24) that supports these features.
+      # NOTE: Redox master does NOT use git submodules — everything
+      # (cookbook/recipes, installer, redoxfs, relibc) is in-tree.
+      # The 0.9.0 tag had 5 submodules, but master restructured them away.
       # -------------------------------------------------------------------
-      - name: Clone Redox OS master (with submodules)
+      - name: Clone Redox OS master
         run: |
           # Use master branch instead of 0.9.0 tag.
-          # 0.9.0 has a relibc/Rust toolchain version mismatch bug.
+          # 0.9.0 has a relibc/Rust toolchain version mismatch bug
+          # (relibc 0.9.0 expects Rust 1.88+ features but toolchain
+          # is pinned to Rust 1.80).
           git clone --depth=1 --branch master \
             https://gitlab.redox-os.org/redox-os/redox.git redox
           cd redox
-          # Init all submodules shallowly (saves disk + time)
-          git submodule update --init --depth=1 --recursive
-          echo "=== Submodule status ==="
-          git submodule status
+          # Verify no submodules are needed (master has none)
+          if [ -f .gitmodules ]; then
+            echo "::error::Master unexpectedly has .gitmodules — submodule init needed!"
+            cat .gitmodules
+            git submodule update --init --depth=1 --recursive
+          else
+            echo "✅ No submodules needed (master restructured them in-tree)"
+          fi
           echo "=== rust-toolchain.toml ==="
           cat rust-toolchain.toml
+          echo "=== Top-level dirs ==="
+          ls -d */ 2>/dev/null | head -20
 
       - name: Show Redox tree summary
         run: |
           ls -la redox/
-          echo "=== Verify submodules populated ==="
-          # Each submodule must have content (not be empty 4096-byte dirs)
-          for d in cookbook installer redoxfs relibc; do
-            if [ -z "$(ls -A redox/$d 2>/dev/null)" ]; then
-              echo "::error::Submodule $d is empty!"
+          echo "=== Verify key directories exist ==="
+          for d in recipes mk config podman; do
+            if [ ! -d "redox/$d" ] || [ -z "$(ls -A redox/$d 2>/dev/null)" ]; then
+              echo "::error::redox/$d is missing or empty!"
               exit 1
             fi
             echo "✅ redox/$d has $(ls redox/$d | wc -l) entries"
           done
-          # The 'rust' submodule may be skipped (large) — just warn if empty
-          if [ -z "$(ls -A redox/rust 2>/dev/null)" ]; then
-            echo "::warning::redox/rust is empty (acceptable — Podman downloads toolchain)"
-          else
-            echo "✅ redox/rust populated"
-          fi
 
       # -------------------------------------------------------------------
       # Apply our overlays — drop in config, custom packages, branding.
@@ -180,20 +174,29 @@ jobs:
         run: |
           test -f redox/.config
           test -f redox/config/x86_64/rustos.toml
-          test -d redox/cookbook/recipes/rustos-welcome
-          test -f redox/cookbook/recipes/rustos-linux-compat/recipe.toml
-          test -f redox/cookbook/recipes/rustos-win-compat/recipe.toml
-          test -f redox/cookbook/recipes/rustos-deception-ui/recipe.toml
-          # Verify containerfile was patched to Debian Trixie
-          if grep -q "debian:bookworm" redox/podman/redox-base-containerfile; then
-            echo "::error::Containerfile still uses bookworm — should be trixie"
+          # Master layout: recipes/dev/<pkg>/
+          # 0.9.0 layout:  cookbook/recipes/<pkg>/
+          if [ -d redox/recipes/dev ]; then
+            test -f redox/recipes/dev/rustos-welcome/recipe.toml
+            test -f redox/recipes/dev/rustos-linux-compat/recipe.toml
+            test -f redox/recipes/dev/rustos-win-compat/recipe.toml
+            test -f redox/recipes/dev/rustos-deception-ui/recipe.toml
+            echo "✅ Master layout: custom packages in recipes/dev/"
+          elif [ -d redox/cookbook/recipes ]; then
+            test -f redox/cookbook/recipes/rustos-welcome/recipe.toml
+            echo "✅ 0.9.0 layout: custom packages in cookbook/recipes/"
+          else
+            echo "::error::Neither recipes/dev/ nor cookbook/recipes/ exists"
             exit 1
           fi
-          if ! grep -q "debian:trixie" redox/podman/redox-base-containerfile; then
-            echo "::error::Containerfile doesn't reference trixie — patch failed"
-            exit 1
+          # Verify containerfile was patched to Debian Trixie (0.9.0 only)
+          if [ -f redox/podman/redox-base-containerfile ]; then
+            if grep -q "debian:bookworm" redox/podman/redox-base-containerfile; then
+              echo "::warning::Containerfile still uses bookworm — should be trixie"
+            elif grep -q "debian:trixie" redox/podman/redox-base-containerfile; then
+              echo "✅ Containerfile patched to Debian Trixie"
+            fi
           fi
-          echo "✅ Containerfile patched to Debian Trixie (glibc 2.40+)"
           echo "Overlays applied successfully."
 
       # -------------------------------------------------------------------

@@ -37,8 +37,21 @@ cp "${REPO_ROOT}/config/x86_64/rustos.toml" \
 echo "Installed: ${REDOX_DIR}/config/x86_64/rustos.toml"
 echo "::endgroup::"
 
-echo "::group::Copying custom cookbook recipes"
-RECIPES_DIR="${REDOX_DIR}/cookbook/recipes"
+echo "::group::Copying custom recipes"
+# Redox master uses 'redox/recipes/' directly (no cookbook submodule).
+# Redox 0.9.0 used 'redox/cookbook/recipes/'. Support both layouts.
+if [ -d "${REDOX_DIR}/recipes" ] && [ -d "${REDOX_DIR}/recipes/core" ]; then
+  # Master layout: recipes/<category>/<pkg>/
+  RECIPES_DIR="${REDOX_DIR}/recipes/dev"
+  echo "  Detected master layout — copying to ${RECIPES_DIR}/"
+elif [ -d "${REDOX_DIR}/cookbook/recipes" ]; then
+  # Legacy 0.9.0 layout: cookbook/recipes/<pkg>/
+  RECIPES_DIR="${REDOX_DIR}/cookbook/recipes"
+  echo "  Detected 0.9.0 layout — copying to ${RECIPES_DIR}/"
+else
+  RECIPES_DIR="${REDOX_DIR}/recipes/dev"
+  echo "  Unknown layout — defaulting to ${RECIPES_DIR}/"
+fi
 mkdir -p "${RECIPES_DIR}"
 for pkg in "${REPO_ROOT}/packages"/*/; do
   name=$(basename "${pkg}")
@@ -52,14 +65,28 @@ echo "::endgroup::"
 
 echo "::group::Copying branding assets"
 # Boot logo / wallpaper land in the Orbital assets directory.
+# In master, orbital recipe is at recipes/core/orbital/
+# In 0.9.0, it was at cookbook/recipes/orbital/
 ASSETS_SRC="${REPO_ROOT}/assets/branding"
-ASSETS_DST="${REDOX_DIR}/recipes/orbital/res"
-mkdir -p "${ASSETS_DST}"
-if [ -d "${ASSETS_SRC}" ]; then
-  cp -r "${ASSETS_SRC}/." "${ASSETS_DST}/" || true
-  echo "  copied assets -> ${ASSETS_DST}"
+ASSETS_DST=""
+for candidate in "${REDOX_DIR}/recipes/core/orbital/res" \
+                  "${REDOX_DIR}/recipes/orbital/res" \
+                  "${REDOX_DIR}/cookbook/recipes/orbital/res"; do
+  if [ -d "$(dirname "${candidate}")" ]; then
+    ASSETS_DST="${candidate}"
+    break
+  fi
+done
+if [ -n "${ASSETS_DST}" ]; then
+  mkdir -p "${ASSETS_DST}"
+  if [ -d "${ASSETS_SRC}" ]; then
+    cp -r "${ASSETS_SRC}/." "${ASSETS_DST}/" || true
+    echo "  copied assets -> ${ASSETS_DST}"
+  else
+    echo "  (no assets directory — skipping)"
+  fi
 else
-  echo "  (no assets directory — skipping)"
+  echo "  (orbital recipe not found — skipping branding assets)"
 fi
 echo "::endgroup::"
 
