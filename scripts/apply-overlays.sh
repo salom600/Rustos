@@ -105,24 +105,45 @@ else
 fi
 echo "::endgroup::"
 
-echo "::group::Patching podman/redox-base-containerfile (Debian Trixie)"
-# Redox 0.9.0's containerfile uses debian:bookworm-20240513-slim which
-# ships glibc 2.36. The Rust toolchain pinned by Redox (nightly-2024-05-11,
-# Rust 1.80.0) requires glibc 2.38+. Inside the container, cargo fails with:
-#   cargo: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found
+echo "::group::Patching podman/redox-base-containerfile"
+# Master already uses debian:trixie, but for completeness we ensure it.
+# 0.9.0 used debian:bookworm-20240513-slim which ships glibc 2.36, but
+# the Rust toolchain Redox pins requires glibc 2.38+.
 #
-# Fix: replace 'bookworm-20240513-slim' with 'trixie' (Debian 13), which
-# ships glibc 2.40+. This is what Redox master does as of late 2025.
+# We also append a step to install rustup + the Redox-pinned Rust
+# toolchain INSIDE the container. Master's containerfile does NOT install
+# rustup — it assumes the host's rustup gets volume-mounted via PATH.
+# That doesn't work on GitHub Actions because the host's $HOME/.cargo/bin
+# is not in the /root volume mount. So we install rustup in the container
+# explicitly.
 CONTAINERFILE="${REDOX_DIR}/podman/redox-base-containerfile"
 if [ -f "${CONTAINERFILE}" ]; then
+  # Patch 1: ensure Debian Trixie (not Bookworm)
   if grep -q "debian:bookworm" "${CONTAINERFILE}"; then
     sed -i 's|debian:bookworm-20240513-slim|debian:trixie|g' "${CONTAINERFILE}"
-    echo "  Patched: FROM debian:bookworm-20240513-slim -> FROM debian:trixie"
-    echo "  First line of patched containerfile:"
-    head -3 "${CONTAINERFILE}"
-  else
-    echo "  (containerfile doesn't reference bookworm — already patched or different)"
+    sed -i 's|FROM debian:bookworm|FROM debian:trixie|g' "${CONTAINERFILE}"
+    echo "  Patched: FROM debian:bookworm -> FROM debian:trixie"
   fi
+
+  # Patch 2: append rustup install step (only if not already added)
+  if ! grep -q "Install rustup + Rust toolchain" "${CONTAINERFILE}"; then
+    cat >> "${CONTAINERFILE}" <<'RUSTUP_EOF'
+
+# Install rustup + Rust toolchain inside the container.
+# (Master's containerfile doesn't do this — it assumes the host's rustup
+#  gets volume-mounted. That breaks on CI runners where $HOME/.cargo/bin
+#  is not in the container's /root volume.)
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+        sh -s -- -y --default-toolchain nightly --profile minimal
+ENV PATH="/root/.cargo/bin:${PATH}"
+RUSTUP_EOF
+    echo "  Patched: appended rustup install step"
+  fi
+
+  echo "  First 3 lines of patched containerfile:"
+  head -3 "${CONTAINERFILE}"
+  echo "  ..."
+  tail -10 "${CONTAINERFILE}"
 else
   echo "  (no podman/redox-base-containerfile in Redox tree — skipping patch)"
 fi
