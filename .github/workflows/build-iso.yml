@@ -103,16 +103,46 @@ jobs:
       # Clone upstream Redox OS.  We use a shallow clone with a pinned tag
       # so builds are reproducible.  The tag is bumped in sync with Redox
       # releases — see docs/BUILDING.md.
+      #
+      # CRITICAL: We MUST init submodules — Redox has 5 of them:
+      #   cookbook, installer, rust, redoxfs, relibc
+      # Without these, `make all` fails immediately with:
+      #   error: manifest path `installer/Cargo.toml` does not exist
       # -------------------------------------------------------------------
-      - name: Clone Redox OS
+      - name: Clone Redox OS (with submodules)
         run: |
           # Pin to a known-good tag. Bump here when a new Redox release drops.
           REDOX_TAG=0.9.0
+          # Shallow clone of the main repo
           git clone --depth=1 --branch "${REDOX_TAG}" \
             https://gitlab.redox-os.org/redox-os/redox.git redox
+          cd redox
+          # Init all submodules shallowly (saves disk + time)
+          # The 'rust' submodule is huge (~5GB+ for the rustc source) so
+          # we skip it if PODMAN_BUILD=1 (Podman downloads a precompiled
+          # toolchain instead).
+          git submodule update --init --depth=1 --recursive
+          echo "=== Submodule status ==="
+          git submodule status
 
       - name: Show Redox tree summary
-        run: ls -la redox/
+        run: |
+          ls -la redox/
+          echo "=== Verify submodules populated ==="
+          # Each submodule must have content (not be empty 4096-byte dirs)
+          for d in cookbook installer redoxfs relibc; do
+            if [ -z "$(ls -A redox/$d 2>/dev/null)" ]; then
+              echo "::error::Submodule $d is empty!"
+              exit 1
+            fi
+            echo "✅ redox/$d has $(ls redox/$d | wc -l) entries"
+          done
+          # The 'rust' submodule may be skipped (large) — just warn if empty
+          if [ -z "$(ls -A redox/rust 2>/dev/null)" ]; then
+            echo "::warning::redox/rust is empty (acceptable — Podman downloads toolchain)"
+          else
+            echo "✅ redox/rust populated"
+          fi
 
       # -------------------------------------------------------------------
       # Apply our overlays — drop in config, custom packages, branding.

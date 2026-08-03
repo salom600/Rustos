@@ -34,6 +34,12 @@ echo "==> [1/5] Clone Redox OS ${REDOX_TAG} (if missing)"
 if [ ! -d "${REDOX_DIR}" ]; then
   git clone --depth=1 --branch "${REDOX_TAG}" \
     https://gitlab.redox-os.org/redox-os/redox.git "${REDOX_DIR}"
+  cd "${REDOX_DIR}"
+  # CRITICAL: Redox has 5 submodules (cookbook, installer, rust, redoxfs, relibc)
+  # Without these, `make all` fails with:
+  #   error: manifest path `installer/Cargo.toml` does not exist
+  git submodule update --init --depth=1 --recursive
+  cd "${REPO_ROOT}"
 else
   echo "  (already present — skipping clone)"
 fi
