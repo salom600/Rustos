@@ -1,0 +1,71 @@
+# =============================================================================
+# RustOS Installer Configuration
+# =============================================================================
+# Consumed by a future graphical installer (v0.5.0 — see ROADMAP.md).
+# Today (v0.1) installation is manual: boot the ISO, run `redox-install`.
+# This config file defines the *intended* installer behavior so the
+# installer binary (when written) has a stable contract to read from.
+# =============================================================================
+
+[installer]
+version = "0.1.0"
+default_locale = "en_US.UTF-8"
+default_timezone = "UTC"
+default_keyboard = "us"
+
+[install_targets]
+# Allow installing to internal disks (with confirmation).
+allow_internal = true
+# Allow installing to USB sticks (for portable installs).
+allow_usb = true
+# Default target filesystem.
+filesystem = "redoxfs"
+
+[partitioning]
+mode = "whole-disk"   # "whole-disk" | "manual" | "alongside" (alongside = dual-boot)
+# If whole-disk: erase everything on the selected device.
+# The installer MUST show a final confirmation dialog with the device name.
+confirm_device_wipe = true
+
+[bootloader]
+# Redox uses its own bootloader (not GRUB).  Install to the same disk.
+type = "redox-bootloader"
+install_location = "device"   # "device" | "partition"
+
+[users]
+# Always create a non-root user during install.
+require_user = true
+default_username = "rustos"
+default_full_name = "RustOS User"
+# Auto-login is OFF by default for security.
+auto_login = false
+
+[post_install]
+# Run rustos-welcome on first login.
+run_welcome = true
+# Offer to install recommended apps from rustos-store.
+offer_recommended_apps = true
+recommended_apps = [
+  "cosmic-files",
+  "cosmic-term",
+  "cosmic-edit",
+  "helix",
+  "ripgrep",
+  "bat",
+  "fd",
+  "nushell",
+]
+
+[security]
+# Disable root password by default (sudo-like escalation via user password).
+disable_root_password = true
+# Require disk encryption?  Default off — depends on Redox crypto work.
+offer_encryption = false
+
+[network]
+# Default hostname.
+hostname = "rustos"
+# Wired networking: DHCP by default.
+wired_dhcp = true
+# Wi-Fi: not supported (see HARDWARE-SUPPORT.md).  Installer hides the option.
+wifi_hidden = true

@@ -1,0 +1,80 @@
+# =============================================================================
+# RustOS — Lint & Validate Configs
+# =============================================================================
+# Fast (<2 min) workflow that runs on every push and PR. Validates that our
+# config files are well-formed TOML and that referenced packages exist.
+# This catches config drift BEFORE the expensive 90-min ISO build runs.
+# =============================================================================
+name: Lint
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate configs + scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            python3 python3-tomli shellcheck
+          # `tomli` ships with Python 3.11+ as `tomllib`; if not present, install `toml`.
+          python3 -c "import tomllib" 2>/dev/null || pip install --user toml
+
+      - name: Validate TOML files
+        run: |
+          set -e
+          for f in config/x86_64/*.toml config/aarch64/*.toml overlays/*/*.toml; do
+            [ -f "$f" ] || continue
+            echo "::group::Validating $f"
+            python3 -c "import sys, json; \
+              from pathlib import Path; \
+              p = Path('$f'); \
+              try: \
+                  import tomllib; \
+                  data = tomllib.loads(p.read_text(encoding='utf-8')); \
+              except ModuleNotFoundError: \
+                  import toml; \
+                  data = toml.loads(p.read_text(encoding='utf-8')); \
+              print(json.dumps(data, indent=2)[:500])"
+            echo "::endgroup::"
+          done
+
+      - name: Validate .config syntax
+        run: |
+          # .config is Make syntax — must be valid key=val
+          grep -E '^[A-Z_]+\?=.+' .config
+
+      - name: Shellcheck scripts
+        run: |
+          shellcheck scripts/*.sh || true   # non-fatal for now
+
+      - name: Check package recipes exist
+        run: |
+          for d in packages/*/; do
+            name=$(basename "$d")
+            if [ -f "$d/recipe.toml" ]; then
+              echo "OK: $name has recipe.toml"
+            else
+              echo "::error::Missing recipe.toml in packages/$name"
+              exit 1
+            fi
+          done
+
+      - name: Confirm GitHub Actions YAML is parseable
+        run: |
+          python3 -c "
+          import yaml, glob
+          for f in glob.glob('.github/workflows/*.yml'):
+              with open(f) as fh: yaml.safe_load(fh)
+              print(f'OK: {f}')
+          "

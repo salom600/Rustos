@@ -1,0 +1,14 @@
+[package]
+name = "rustos-welcome"
+version = "0.1.0"
+edition = "2021"
+description = "RustOS first-run welcome wizard"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[[bin]]
+name = "rustos-welcome"
+path = "src/main.rs"

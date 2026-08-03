@@ -1,0 +1,49 @@
+# =============================================================================
+# RustOS Desktop Theme
+# =============================================================================
+# Consumed by Orbital (Redox's desktop environment) and by our own
+# COSMIC apps (via libcosmic theme config).  In v0.1 we set sensible
+# defaults; v0.3 will add a GUI theme picker.
+# =============================================================================
+
+[theme]
+name = "RustOS Aurora"
+variant = "dark"
+
+[colors]
+# Material-like semantic palette
+background = "#0B1021"
+surface = "#1B1B3A"
+surface_variant = "#252550"
+primary = "#FF6B35"
+on_primary = "#FFFFFF"
+secondary = "#00D9FF"
+on_secondary = "#0B1021"
+accent = "#7CFFCB"
+error = "#FF5555"
+warning = "#FFB07C"
+success = "#7CFFCB"
+text = "#E8EAED"
+text_secondary = "#A0A0B0"
+border = "#3A3A5A"
+
+[window]
+corner_radius = 12
+border_width = 1
+shadow = true
+title_bar_height = 32
+title_bar_color = "#1B1B3A"
+
+[fonts]
+sans = "Inter, DejaVu Sans, sans-serif"
+mono = "JetBrains Mono, DejaVu Sans Mono, monospace"
+serif = "Inter, DejaVu Serif, serif"
+default_size_pt = 11
+
+[wallpaper]
+path = "/usr/share/rustos/wallpaper.svg"
+mode = "cover"   # "cover" | "contain" | "stretch" | "center"
+
+[icons]
+set = "cosmic"   # Redox ships the COSMIC icon set
+size_pt = 24

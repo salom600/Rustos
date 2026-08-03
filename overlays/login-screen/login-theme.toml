@@ -1,0 +1,36 @@
+# =============================================================================
+# RustOS Login Screen Theme
+# =============================================================================
+# Consumed by rustos-welcome-screen (the login greeter).  Currently the
+# greeter is a CLI prototype; v0.2.0 will use libcosmic to render this
+# theme graphically.  See docs/ROADMAP.md.
+# =============================================================================
+
+[layout]
+mode = "centered"        # "centered" | "split-left" | "split-right"
+show_clock = true
+clock_format = "%H:%M"
+show_date = true
+date_format = "%A, %B %d"
+
+[colors]
+background = "#0B1021"
+panel = "#1B1B3ACC"     # 80% opacity
+primary_text = "#E8EAED"
+secondary_text = "#A0A0B0"
+accent = "#00D9FF"
+input_border = "#3A3A5A"
+input_border_focus = "#FF6B35"
+error_text = "#FF5555"
+
+[branding]
+show_logo = true
+logo_path = "/usr/share/rustos/boot-logo.txt"
+logo_color = "#FF6B35"
+show_codename = true
+
+[behavior]
+allow_guest = false
+auto_select_user = true
+session_choices = ["orbital", "console"]
+default_session = "orbital"

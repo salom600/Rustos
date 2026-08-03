@@ -1,0 +1,49 @@
+# =============================================================================
+# RustOS — aarch64 variant (experimental)
+# =============================================================================
+# Redox OS has experimental aarch64 support.  We define the config here so
+# the build system has a target, but our CI does NOT build aarch64 ISOs yet
+# (driver coverage is much thinner than x86_64).  See docs/ROADMAP.md.
+# =============================================================================
+
+include = ["../desktop-minimal.toml"]
+
+[general]
+filesystem_size = 2048
+autofiles = true
+
+[packages]
+# Same package set as x86_64 — Redox's build system skips packages that
+# don't yet compile for aarch64.
+drivers = {}
+initfs = {}
+kernel = {}
+bootloader = {}
+fish = {}
+coreutils = {}
+extrautils = {}
+userutils = {}
+cosmic-files = {}
+cosmic-term = {}
+cosmic-edit = {}
+vi = {}
+netstack = {}
+netutils = {}
+ion = {}
+rustos-welcome = {}
+rustos-welcome-screen = {}
+rustos-store = {}
+rustos-boot-theme = {}
+acid = {}
+
+[[files]]
+path = "/etc/os-release"
+data = """
+NAME="RustOS"
+VERSION="0.1.0 (Aurora) [aarch64-experimental]"
+ID=rustos
+ID_LIKE=redox
+VERSION_ID=0.1.0
+PRETTY_NAME="RustOS 0.1.0 (Aurora) — aarch64 experimental"
+HOME_URL="https://github.com/salom600/Rustos"
+"""

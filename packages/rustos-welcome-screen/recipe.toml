@@ -1,0 +1,14 @@
+# rustos-welcome-screen — Login greeter (CLI prototype; GUI planned)
+[build]
+template = "cargo"
+source = "source"
+
+[package]
+name = "rustos-welcome-screen"
+version = "0.1.0"
+description = "RustOS login greeter"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"

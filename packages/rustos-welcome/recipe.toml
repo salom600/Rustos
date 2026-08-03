@@ -1,0 +1,32 @@
+# =============================================================================
+# rustos-welcome — First-run welcome wizard
+# =============================================================================
+# A small Rust program that shows a welcome screen on first login, walks the
+# user through locale/timezone/keyboard selection, and offers to install
+# additional software from rustos-store.
+#
+# Source: this recipe builds the crate under `source/` (the `src/` here
+# in our overlay repo). The CI copies the whole package dir into
+# redox/cookbook/recipes/rustos-welcome/ before `make all`.
+# =============================================================================
+
+[build]
+template = "cargo"
+# Source lives in this same directory (`source/`) — copied verbatim.
+source = "source"
+
+[package]
+name = "rustos-welcome"
+version = "0.1.0"
+description = "RustOS first-run welcome wizard"
+license = "MIT"
+
+[dependencies]
+# These crates are already vendored in Redox's cookbook — pulling them in
+# adds zero extra build time.
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[[bin]]
+name = "rustos-welcome"
+path = "src/main.rs"

@@ -1,0 +1,37 @@
+# RustOS .gitignore
+
+# Build artifacts (always large, never check in)
+rustos-x86_64.iso
+rustos-x86_64.iso.sha256
+rustos-nightly-*.iso
+rustos-nightly-*.iso.sha256
+boot.log
+*.qcow2
+
+# The entire Redox source tree (cloned at build time)
+/redox/
+
+# Podman cache
+/.local/
+podman-cache/
+
+# Rust build artifacts (in case anyone builds the packages locally for testing)
+**/target/
+**/Cargo.lock
+**/*.rs.bk
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+*.iml
+
+# Local env (don't leak secrets!)
+.env
+.env.local
+*.pem
+*.key
+token*.txt

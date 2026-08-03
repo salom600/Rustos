@@ -1,0 +1,15 @@
+# rustos-boot-theme — Boot + login theming assets
+# This recipe is data-only: no Rust source, just assets.
+[build]
+template = "custom"
+# No build step — just copy assets into the filesystem at package time.
+script = """
+mkdir -p "${COOKBOOK_SOURCE}/assets"
+cp -r "${COOKBOOK_SOURCE}/res/." "${COOKBOOK_SOURCE}/assets/" || true
+"""
+
+[package]
+name = "rustos-boot-theme"
+version = "0.1.0"
+description = "RustOS boot + login theming assets (wallpaper, boot logo)"
+license = "CC-BY-4.0"

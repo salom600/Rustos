@@ -1,0 +1,106 @@
+# =============================================================================
+# RustOS — Nightly Build
+# =============================================================================
+# Runs the same build as build-iso.yml but on a schedule. Useful to catch
+# breakage caused by upstream Redox changes (we pin a tag, but if we ever
+# switch to `master` tracking, this becomes our early-warning system).
+# =============================================================================
+name: Nightly Build
+
+on:
+  schedule:
+    # 03:00 UTC daily
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # for the rolling nightly release
+
+jobs:
+  build-nightly:
+    name: Build & publish nightly ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout RustOS overlay repo
+        uses: actions/checkout@v4
+
+      - name: Maximize disk space
+        uses: easimon/maximize-build-space@v10
+        with:
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            podman fuse genext2fs make m4 perl \
+            qemu-system-x86 qemu-utils tar wget \
+            autoconf autopoint bison build-essential flex gperf \
+            libfuse-dev libssl-dev pkg-config rsync unzip git ca-certificates
+
+      - name: Clone Redox OS
+        run: |
+          REDOX_TAG=0.9.0
+          git clone --depth=1 --branch "${REDOX_TAG}" \
+            https://gitlab.redox-os.org/redox-os/redox.git redox
+
+      - name: Apply RustOS overlays
+        run: bash scripts/apply-overlays.sh redox
+
+      - name: Bootstrap (Podman)
+        working-directory: redox
+        run: ./podman_bootstrap.sh -d
+
+      - name: Build
+        working-directory: redox
+        run: make all CONFIG_NAME=rustos ARCH=x86_64
+        env:
+          PODMAN_USERNS: keep-id
+
+      - name: Build ISO
+        working-directory: redox
+        run: make iso CONFIG_NAME=rustos ARCH=x86_64
+
+      - name: Stage artifact with date
+        run: |
+          ISO=$(find redox/build -maxdepth 2 -name '*.iso' | head -n1)
+          NIGHTLY_DATE=$(date -u +%Y-%m-%d)
+          cp "$ISO" "rustos-nightly-x86_64-${NIGHTLY_DATE}.iso"
+          sha256sum "rustos-nightly-x86_64-${NIGHTLY_DATE}.iso" \
+            | tee "rustos-nightly-x86_64-${NIGHTLY_DATE}.iso.sha256"
+          echo "NIGHTLY_DATE=$NIGHTLY_DATE" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustos-nightly-${{ env.NIGHTLY_DATE }}
+          path: |
+            rustos-nightly-x86_64-*.iso
+            rustos-nightly-x86_64-*.iso.sha256
+          retention-days: 30
+
+      # Rolling nightly release — overwrite the same `nightly` tag daily.
+      - name: Publish to nightly release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: "RustOS Nightly (${{ env.NIGHTLY_DATE }})"
+          body: |
+            Automated nightly build of RustOS.
+
+            - Built: ${{ env.NIGHTLY_DATE }}
+            - Base: Redox OS 0.9.0
+            - Variant: `config/x86_64/rustos.toml`
+
+            See [BUILDING.md](https://github.com/salom600/Rustos/blob/main/docs/BUILDING.md) for usage.
+          files: |
+            rustos-nightly-x86_64-*.iso
+            rustos-nightly-x86_64-*.iso.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

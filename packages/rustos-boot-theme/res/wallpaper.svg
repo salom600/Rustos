@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  RustOS default wallpaper — "Aurora"
+  ----------------------------------
+  A minimalist abstract design: gradient sky, layered mountain silhouettes,
+  and a glowing RustOS logo mark.  1920×1080 viewBox but renders at any
+  size since it's vector.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#0B1021"/>
+      <stop offset="40%"  stop-color="#1B1B3A"/>
+      <stop offset="75%"  stop-color="#693668"/>
+      <stop offset="100%" stop-color="#FF6B35"/>
+    </linearGradient>
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%"   stop-color="#00D9FF" stop-opacity="0.0"/>
+      <stop offset="35%"  stop-color="#00D9FF" stop-opacity="0.55"/>
+      <stop offset="65%"  stop-color="#7CFFCB" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#7CFFCB" stop-opacity="0.0"/>
+    </linearGradient>
+    <radialGradient id="gear" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%"   stop-color="#FFB07C"/>
+      <stop offset="60%"  stop-color="#FF6B35"/>
+      <stop offset="100%" stop-color="#9E2A00"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sky gradient -->
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+
+  <!-- Aurora ribbons -->
+  <g opacity="0.85">
+    <path d="M0,400 Q480,320 960,420 T1920,380 L1920,520 Q960,560 0,520 Z"
+          fill="url(#aurora)"/>
+    <path d="M0,520 Q480,440 960,540 T1920,500 L1920,640 Q960,680 0,640 Z"
+          fill="url(#aurora)" opacity="0.7"/>
+  </g>
+
+  <!-- Distant stars -->
+  <g fill="#FFFFFF">
+    <circle cx="120" cy="80" r="1.5" opacity="0.7"/>
+    <circle cx="280" cy="140" r="1" opacity="0.5"/>
+    <circle cx="440" cy="60" r="2" opacity="0.8"/>
+    <circle cx="660" cy="180" r="1" opacity="0.6"/>
+    <circle cx="820" cy="120" r="1.5" opacity="0.7"/>
+    <circle cx="1080" cy="80" r="2" opacity="0.9"/>
+    <circle cx="1240" cy="200" r="1" opacity="0.5"/>
+    <circle cx="1480" cy="100" r="1.5" opacity="0.7"/>
+    <circle cx="1680" cy="160" r="1" opacity="0.6"/>
+    <circle cx="1820" cy="60" r="2" opacity="0.8"/>
+  </g>
+
+  <!-- Mountain silhouettes (3 layers, parallax depth) -->
+  <path d="M0,820 L240,640 L420,720 L620,560 L820,700 L1020,600 L1220,720
+           L1420,580 L1640,700 L1820,620 L1920,680 L1920,1080 L0,1080 Z"
+        fill="#1B1B3A" opacity="0.85"/>
+  <path d="M0,900 L200,780 L380,840 L580,720 L780,820 L980,740 L1180,840
+           L1380,720 L1580,820 L1780,760 L1920,800 L1920,1080 L0,1080 Z"
+        fill="#0B1021" opacity="0.95"/>
+  <rect x="0" y="950" width="1920" height="130" fill="#0B1021"/>
+
+  <!-- RustOS gear mark (top-right) -->
+  <g transform="translate(1700,180)" filter="url(#glow)">
+    <!-- 12-tooth gear shape, simplified -->
+    <path d="M0,-80 L20,-78 L28,-58 L52,-52 L60,-70 L80,-50 L66,-30 L78,-8
+             L98,0 L78,8 L66,30 L80,50 L60,70 L52,52 L28,58 L20,78 L0,80
+             L-20,78 L-28,58 L-52,52 L-60,70 L-80,50 L-66,30 L-78,8 L-98,0
+             L-78,-8 L-66,-30 L-80,-50 L-60,-70 L-52,-52 L-28,-58 L-20,-78 Z"
+          fill="url(#gear)" stroke="#FFB07C" stroke-width="2"/>
+    <!-- Rust "R"-style inner cutout (decorative) -->
+    <circle r="34" fill="#0B1021"/>
+    <path d="M-16,-22 L-16,22 L-2,22 L-2,4 L10,4 L18,22 L34,22 L24,2
+             Q34,-6 22,-18 Q14,-22 -2,-22 Z M-2,-10 L12,-10 Q18,-10 18,-4
+             Q18,2 12,2 L-2,2 Z"
+          fill="url(#gear)"/>
+  </g>
+
+  <!-- "RustOS" wordmark (bottom-left, subtle) -->
+  <g font-family="'Inter','DejaVu Sans',sans-serif"
+     fill="#FFFFFF" opacity="0.85">
+    <text x="80" y="980" font-size="64" font-weight="700">RustOS</text>
+    <text x="84" y="1020" font-size="22" font-weight="400" opacity="0.7">
+      Aurora · 0.1.0 · Built on Redox
+    </text>
+  </g>
+</svg>
