@@ -60,9 +60,10 @@ jobs:
           remove-haskell: 'true'
           remove-codeql: 'true'
           remove-docker-images: 'true'
-          # IMPORTANT: don't go below 8 GB root reserve — apt needs space
-          # for its package database + extracted debs during apt-get install.
-          root-reserve-mb: 8192
+          # Reserve 16 GB for root — Podman still uses /var/lib/containers
+          # for some operations even with storage.conf override, and apt
+          # needs space for its package database.
+          root-reserve-mb: 16384
           swap-size-mb: 1024
 
       - name: Show free disk space
@@ -98,6 +99,57 @@ jobs:
 
       - name: Verify Podman
         run: podman --version && podman info --format '{{.Host.Security.Rootless}}'
+
+      # -------------------------------------------------------------------
+      # CRITICAL: Podman's default storage location is /var/lib/containers
+      # which lives on the root partition. After maximize-build-space,
+      # root has only ~100MB free. The Redox Podman container build tries
+      # to apt install ~50 packages (cmake, llvm, clang, ant, etc.) and
+      # fails with "No space left on device".
+      #
+      # Fix: Configure rootless Podman to use the build volume
+      # (/home/runner/work/Rustos/Rustos which has 103 GB) for storage.
+      # -------------------------------------------------------------------
+      - name: Configure Podman storage to use build volume
+        run: |
+          # Rootless Podman stores data in $HOME/.local/share/containers by
+          # default, which lives on root (only ~100MB free after maximize).
+          # Override storage.conf to put the graph on the 103 GB build volume.
+          PODMAN_NEW="${GITHUB_WORKSPACE}/.podman-storage"
+          mkdir -p "${PODMAN_NEW}/run" "${PODMAN_NEW}/graph" "${PODMAN_NEW}/storage"
+          mkdir -p "${HOME}/.config/containers"
+          python3 - <<PY
+          import os, configparser
+          home = os.environ['HOME']
+          new = os.environ['GITHUB_WORKSPACE'] + '/.podman-storage'
+          cp = configparser.ConfigParser()
+          cp['storage'] = {
+              'driver': 'overlay',
+              'runroot': new + '/run',
+              'graphroot': new + '/graph',
+              'rootless_storage_path': new + '/storage',
+          }
+          cp['storage.options'] = {'additionalimagestores': ''}
+          with open(home + '/.config/containers/storage.conf', 'w') as f:
+              cp.write(f)
+          PY
+          echo "=== Podman storage config ==="
+          cat "${HOME}/.config/containers/storage.conf"
+          echo ""
+          echo "=== Disk space available for Podman ==="
+          df -h "${GITHUB_WORKSPACE}"
+          # Also force Podman to use the new XDG dirs (belt-and-suspenders)
+          echo "XDG_DATA_HOME=${GITHUB_WORKSPACE}/.local/share" >> "$GITHUB_ENV"
+          mkdir -p "${GITHUB_WORKSPACE}/.local/share"
+
+      - name: Verify Podman storage location
+        run: |
+          # Podman will pick up storage.conf on next invocation. Verify by
+          # checking podman info shows the new graphroot.
+          podman info --format '{{.Store.GraphRoot}}' || true
+          echo "---"
+          echo "Expected graph root: ${GITHUB_WORKSPACE}/.podman-storage/graph"
+          echo "(if different, podman is using system default — will need XDG_DATA_HOME)"
 
       # -------------------------------------------------------------------
       # Clone upstream Redox OS.  We use a shallow clone with a pinned tag
