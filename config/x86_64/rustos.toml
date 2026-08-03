@@ -10,7 +10,10 @@
 # =============================================================================
 
 # Include the desktop-minimal set (orbital, orbterm, orbutils + base)
-include = ["desktop-minimal.toml"]
+# Note: master stores these at config/*.toml (not config/x86_64/*.toml).
+# Our rustos.toml is at config/x86_64/rustos.toml, so we use ../ to
+# reference the parent directory.
+include = ["../desktop-minimal.toml"]
 
 # -----------------------------------------------------------------------------
 # General image settings
