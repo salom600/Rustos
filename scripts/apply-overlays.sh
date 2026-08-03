@@ -78,5 +78,28 @@ else
 fi
 echo "::endgroup::"
 
+echo "::group::Patching podman/redox-base-containerfile (Debian Trixie)"
+# Redox 0.9.0's containerfile uses debian:bookworm-20240513-slim which
+# ships glibc 2.36. The Rust toolchain pinned by Redox (nightly-2024-05-11,
+# Rust 1.80.0) requires glibc 2.38+. Inside the container, cargo fails with:
+#   cargo: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found
+#
+# Fix: replace 'bookworm-20240513-slim' with 'trixie' (Debian 13), which
+# ships glibc 2.40+. This is what Redox master does as of late 2025.
+CONTAINERFILE="${REDOX_DIR}/podman/redox-base-containerfile"
+if [ -f "${CONTAINERFILE}" ]; then
+  if grep -q "debian:bookworm" "${CONTAINERFILE}"; then
+    sed -i 's|debian:bookworm-20240513-slim|debian:trixie|g' "${CONTAINERFILE}"
+    echo "  Patched: FROM debian:bookworm-20240513-slim -> FROM debian:trixie"
+    echo "  First line of patched containerfile:"
+    head -3 "${CONTAINERFILE}"
+  else
+    echo "  (containerfile doesn't reference bookworm — already patched or different)"
+  fi
+else
+  echo "  (no podman/redox-base-containerfile in Redox tree — skipping patch)"
+fi
+echo "::endgroup::"
+
 echo ""
 echo "✅ Overlays applied successfully to ${REDOX_DIR}"

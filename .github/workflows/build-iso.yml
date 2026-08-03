@@ -180,6 +180,16 @@ jobs:
           test -f redox/cookbook/recipes/rustos-linux-compat/recipe.toml
           test -f redox/cookbook/recipes/rustos-win-compat/recipe.toml
           test -f redox/cookbook/recipes/rustos-deception-ui/recipe.toml
+          # Verify containerfile was patched to Debian Trixie
+          if grep -q "debian:bookworm" redox/podman/redox-base-containerfile; then
+            echo "::error::Containerfile still uses bookworm — should be trixie"
+            exit 1
+          fi
+          if ! grep -q "debian:trixie" redox/podman/redox-base-containerfile; then
+            echo "::error::Containerfile doesn't reference trixie — patch failed"
+            exit 1
+          fi
+          echo "✅ Containerfile patched to Debian Trixie (glibc 2.40+)"
           echo "Overlays applied successfully."
 
       # -------------------------------------------------------------------
