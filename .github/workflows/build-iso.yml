@@ -130,22 +130,26 @@ jobs:
       #   cookbook, installer, rust, redoxfs, relibc
       # Without these, `make all` fails immediately with:
       #   error: manifest path `installer/Cargo.toml` does not exist
+      #
+      # NOTE: We use master instead of 0.9.0 tag because 0.9.0 has a
+      # broken relibc submodule pin — relibc 0.9.0 expects Rust 1.88+
+      # features (array_chunks, let_chains) but the toolchain pin is
+      # nightly-2024-05-11 (Rust 1.80). Master uses a newer toolchain
+      # (nightly-2026-05-24) that supports these features.
       # -------------------------------------------------------------------
-      - name: Clone Redox OS (with submodules)
+      - name: Clone Redox OS master (with submodules)
         run: |
-          # Pin to a known-good tag. Bump here when a new Redox release drops.
-          REDOX_TAG=0.9.0
-          # Shallow clone of the main repo
-          git clone --depth=1 --branch "${REDOX_TAG}" \
+          # Use master branch instead of 0.9.0 tag.
+          # 0.9.0 has a relibc/Rust toolchain version mismatch bug.
+          git clone --depth=1 --branch master \
             https://gitlab.redox-os.org/redox-os/redox.git redox
           cd redox
           # Init all submodules shallowly (saves disk + time)
-          # The 'rust' submodule is huge (~5GB+ for the rustc source) so
-          # we skip it if PODMAN_BUILD=1 (Podman downloads a precompiled
-          # toolchain instead).
           git submodule update --init --depth=1 --recursive
           echo "=== Submodule status ==="
           git submodule status
+          echo "=== rust-toolchain.toml ==="
+          cat rust-toolchain.toml
 
       - name: Show Redox tree summary
         run: |
