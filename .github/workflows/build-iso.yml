@@ -118,21 +118,18 @@ jobs:
           PODMAN_NEW="${GITHUB_WORKSPACE}/.podman-storage"
           mkdir -p "${PODMAN_NEW}/run" "${PODMAN_NEW}/graph" "${PODMAN_NEW}/storage"
           mkdir -p "${HOME}/.config/containers"
-          python3 - <<PY
-          import os, configparser
-          home = os.environ['HOME']
-          new = os.environ['GITHUB_WORKSPACE'] + '/.podman-storage'
-          cp = configparser.ConfigParser()
-          cp['storage'] = {
-              'driver': 'overlay',
-              'runroot': new + '/run',
-              'graphroot': new + '/graph',
-              'rootless_storage_path': new + '/storage',
-          }
-          cp['storage.options'] = {'additionalimagestores': ''}
-          with open(home + '/.config/containers/storage.conf', 'w') as f:
-              cp.write(f)
-          PY
+          # Write storage.conf as a proper TOML file with quoted strings.
+          # (Python configparser writes unquoted values which Podman rejects
+          # with "expected value but found 'overlay' instead".)
+          {
+            printf '[storage]\n'
+            printf 'driver = "overlay"\n'
+            printf 'runroot = "%s/run"\n' "${PODMAN_NEW}"
+            printf 'graphroot = "%s/graph"\n' "${PODMAN_NEW}"
+            printf 'rootless_storage_path = "%s/storage"\n' "${PODMAN_NEW}"
+            printf '\n[storage.options]\n'
+            printf 'additionalimagestores = []\n'
+          } > "${HOME}/.config/containers/storage.conf"
           echo "=== Podman storage config ==="
           cat "${HOME}/.config/containers/storage.conf"
           echo ""
@@ -144,12 +141,21 @@ jobs:
 
       - name: Verify Podman storage location
         run: |
-          # Podman will pick up storage.conf on next invocation. Verify by
-          # checking podman info shows the new graphroot.
-          podman info --format '{{.Store.GraphRoot}}' || true
-          echo "---"
-          echo "Expected graph root: ${GITHUB_WORKSPACE}/.podman-storage/graph"
-          echo "(if different, podman is using system default — will need XDG_DATA_HOME)"
+          # Podman must NOT report a TOML parse error. If it does, the
+          # storage.conf is malformed and `make all` will fail later.
+          GRAPH_ROOT=$(podman info --format '{{.Store.GraphRoot}}' 2>&1 || true)
+          echo "Podman reported graph root: ${GRAPH_ROOT}"
+          echo "Expected graph root:       ${GITHUB_WORKSPACE}/.podman-storage/graph"
+          if echo "${GRAPH_ROOT}" | grep -qi "error\|expected value\|toml"; then
+            echo "::error::Podman storage.conf is malformed! Podman output:"
+            echo "::error::${GRAPH_ROOT}"
+            exit 1
+          fi
+          if ! echo "${GRAPH_ROOT}" | grep -q "podman-storage"; then
+            echo "::warning::Podman is not using the build volume. May run out of disk."
+            echo "::warning::Falling back to root storage (which has limited space)."
+          fi
+          echo "✅ Podman storage config OK."
 
       # -------------------------------------------------------------------
       # Clone upstream Redox OS.  We use a shallow clone with a pinned tag
