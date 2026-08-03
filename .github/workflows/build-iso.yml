@@ -160,18 +160,39 @@ jobs:
         run: ./podman_bootstrap.sh -d
 
       # -------------------------------------------------------------------
+      # cbindgen + cargo-config — Redox's mk/depends.mk requires cbindgen
+      # to be on PATH.  The podman bootstrap installs podman + apt deps but
+      # does NOT install cbindgen (it expects the host to provide it).
+      # -------------------------------------------------------------------
+      - name: Install cbindgen (Redox build dep)
+        run: |
+          # Rust toolchain was installed by podman_bootstrap.sh
+          source "$HOME/.cargo/env" 2>/dev/null || true
+          cargo install cbindgen --version 0.27.0 --locked || \
+          cargo install cbindgen --locked
+
+      - name: Verify cbindgen
+        run: |
+          source "$HOME/.cargo/env" 2>/dev/null || true
+          cbindgen --version
+
+      # -------------------------------------------------------------------
       # Build!  CONFIG_NAME=rustos picks up our custom filesystem config.
       # -------------------------------------------------------------------
       - name: Build RustOS (make all)
         working-directory: redox
-        run: make all CONFIG_NAME=rustos ARCH=x86_64
+        run: |
+          source "$HOME/.cargo/env" 2>/dev/null || true
+          make all CONFIG_NAME=rustos ARCH=x86_64
         env:
           # Podman rootless needs this hint on some CI runners.
           PODMAN_USERNS: keep-id
 
       - name: Build ISO (make iso)
         working-directory: redox
-        run: make iso CONFIG_NAME=rustos ARCH=x86_64
+        run: |
+          source "$HOME/.cargo/env" 2>/dev/null || true
+          make iso CONFIG_NAME=rustos ARCH=x86_64
 
       # -------------------------------------------------------------------
       # Verify + checksum

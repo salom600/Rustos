@@ -1,5 +1,5 @@
 ---
-title: "[CI] Build failure on {{ env.REF_NAME | default: github.ref_name }}"
+title: "[CI] Build failure on {{ REF }}"
 labels:
   - ci-failure
   - bug
@@ -13,11 +13,10 @@ The latest CI run failed and needs triage. The "automatic repair strategy" of th
 3. The issue auto-closes when the fix lands on `main`.
 
 ### Run details
-- **Ref**: `${{ github.ref_name }}`
-- **Commit**: `${{ github.sha }}`
-- **Run log**: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-- **Workflow**: `${{ github.workflow }}`
-- **Attempt**: #${{ github.run_attempt }}
+- **Ref**: `{{ REF }}`
+- **Commit**: `{{ COMMIT_SHA }}`
+- **Run log**: {{ RUN_URL }}
+- **Workflow**: `Build ISO`
 
 ### What failed
 The `build-iso.yml` workflow run did not complete successfully. Look at the failed step in the run log linked above.
