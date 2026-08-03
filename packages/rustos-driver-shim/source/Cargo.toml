@@ -1,0 +1,10 @@
+[package]
+name = "rustos-driver-shim"
+version = "0.1.0"
+edition = "2021"
+description = "Linux/Windows driver shim — translates Linux/Windows driver calls to Redox drivers"
+license = "MIT"
+
+[[bin]]
+name = "driver-shim"
+path = "src/main.rs"

@@ -1,0 +1,10 @@
+[package]
+name = "rustos-deception-ui"
+version = "0.1.0"
+edition = "2021"
+description = "Familiar Windows/Linux-style UX layer for RustOS"
+license = "MIT"
+
+[[bin]]
+name = "rustos-ui"
+path = "src/main.rs"

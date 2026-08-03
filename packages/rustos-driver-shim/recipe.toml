@@ -1,0 +1,10 @@
+# rustos-driver-shim — driver compatibility shim
+[build]
+template = "cargo"
+source = "source"
+
+[package]
+name = "rustos-driver-shim"
+version = "0.1.0"
+description = "Driver compatibility shim — translates Linux/Windows driver requests to Redox drivers"
+license = "MIT"

@@ -1,0 +1,13 @@
+# rustos-linux-compat — Linux binary compatibility layer
+[build]
+template = "cargo"
+source = "source"
+
+[package]
+name = "rustos-linux-compat"
+version = "0.1.0"
+description = "Linux binary compatibility layer (ELF loader + syscall translator)"
+license = "MIT"
+
+[dependencies]
+libc = "0.2"

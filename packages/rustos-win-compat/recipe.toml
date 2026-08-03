@@ -1,0 +1,10 @@
+# rustos-win-compat — Windows binary compatibility layer
+[build]
+template = "cargo"
+source = "source"
+
+[package]
+name = "rustos-win-compat"
+version = "0.1.0"
+description = "Windows binary compatibility layer (PE loader + Win32 API shim)"
+license = "MIT"

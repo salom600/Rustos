@@ -1,0 +1,10 @@
+[package]
+name = "rustos-browser"
+version = "0.1.0"
+edition = "2021"
+description = "Built-in Rust web browser (Servo-based shell wrapper)"
+license = "MIT"
+
+[[bin]]
+name = "rustos-browser"
+path = "src/main.rs"

@@ -1,0 +1,14 @@
+[package]
+name = "rustos-win-compat"
+version = "0.1.0"
+edition = "2021"
+description = "Windows binary compatibility layer (PE loader + Win32 syscall shim)"
+license = "MIT"
+
+[[bin]]
+name = "win-run"
+path = "src/win_run.rs"
+
+[[bin]]
+name = "win-pe-loader"
+path = "src/pe_loader.rs"

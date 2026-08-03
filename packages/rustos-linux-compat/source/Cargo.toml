@@ -1,0 +1,17 @@
+[package]
+name = "rustos-linux-compat"
+version = "0.1.0"
+edition = "2021"
+description = "Linux binary compatibility layer — translates Linux syscalls to Redox scheme calls"
+license = "MIT"
+
+[dependencies]
+libc = "0.2"
+
+[[bin]]
+name = "linux-run"
+path = "src/linux_run.rs"
+
+[[bin]]
+name = "linux-elf-loader"
+path = "src/elf_loader.rs"

@@ -60,10 +60,15 @@ netutils = {}
 ion = {}
 
 # --- RustOS-specific packages (recipes under ./packages/) -------------------
-rustos-welcome = {}        # First-run welcome wizard
-rustos-welcome-screen = {} # Login greeter
-rustos-store = {}          # App store front-end
-rustos-boot-theme = {}     # Boot + login theming assets
+rustos-welcome = {}            # First-run welcome wizard
+rustos-welcome-screen = {}     # Login greeter
+rustos-store = {}              # App store front-end
+rustos-boot-theme = {}          # Boot + login theming assets
+rustos-linux-compat = {}        # Linux binary compat layer (ELF loader + syscall shim)
+rustos-win-compat = {}          # Windows binary compat layer (PE loader + Win32 shim)
+rustos-driver-shim = {}         # Linux/Windows driver → Redox driver translator
+rustos-deception-ui = {}        # Familiar Windows/Linux command aliases
+rustos-browser = {}             # Built-in web browser (Servo wrapper)
 
 # --- Demonstrations / samples (so the live ISO feels alive) -----------------
 acid = {}

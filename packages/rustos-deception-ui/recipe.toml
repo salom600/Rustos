@@ -1,0 +1,10 @@
+# rustos-deception-ui — familiar Windows/Linux UX layer
+[build]
+template = "cargo"
+source = "source"
+
+[package]
+name = "rustos-deception-ui"
+version = "0.1.0"
+description = "Familiar Windows/Linux-style UX layer for RustOS"
+license = "MIT"

@@ -33,21 +33,32 @@ jobs:
       - name: Validate TOML files
         run: |
           set -e
-          for f in config/x86_64/*.toml config/aarch64/*.toml overlays/*/*.toml; do
-            [ -f "$f" ] || continue
-            echo "::group::Validating $f"
-            python3 -c "import sys, json; \
-              from pathlib import Path; \
-              p = Path('$f'); \
-              try: \
-                  import tomllib; \
-                  data = tomllib.loads(p.read_text(encoding='utf-8')); \
-              except ModuleNotFoundError: \
-                  import toml; \
-                  data = toml.loads(p.read_text(encoding='utf-8')); \
-              print(json.dumps(data, indent=2)[:500])"
-            echo "::endgroup::"
-          done
+          python3 <<'PY'
+          import sys, json
+          from pathlib import Path
+          try:
+              import tomllib
+              def load(p): return tomllib.loads(Path(p).read_text(encoding='utf-8'))
+          except ModuleNotFoundError:
+              import toml
+              def load(p): return toml.loads(Path(p).read_text(encoding='utf-8'))
+
+          import glob
+          files = (glob.glob('config/**/*.toml', recursive=True)
+                  + glob.glob('overlays/**/*.toml', recursive=True)
+                  + glob.glob('packages/**/recipe.toml', recursive=True))
+          if not files:
+              print('::warning::No TOML files found to validate.')
+              sys.exit(0)
+          for f in sorted(files):
+              try:
+                  load(f)
+                  print(f'OK: {f}')
+              except Exception as e:
+                  print(f'::error file={f}::TOML parse error: {e}')
+                  sys.exit(1)
+          print(f'\nValidated {len(files)} TOML files successfully.')
+          PY
 
       - name: Validate .config syntax
         run: |

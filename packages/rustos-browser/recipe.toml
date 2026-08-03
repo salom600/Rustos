@@ -1,0 +1,10 @@
+# rustos-browser — built-in web browser
+[build]
+template = "cargo"
+source = "source"
+
+[package]
+name = "rustos-browser"
+version = "0.1.0"
+description = "Built-in Rust web browser (wrapper that prefers Servo, falls back to lynx-style fetch)"
+license = "MIT"
