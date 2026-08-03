@@ -5,12 +5,12 @@
 # system (https://doc.redox-os.org/book/configuration-settings.html) to decide
 # which packages, drivers, and filesystem layout go into the resulting ISO.
 #
-# We extend Redox's `desktop-minimal.toml` and then layer on RustOS-specific
-# packages (COSMIC apps, fish shell, our own welcome screen, etc.).
+# We extend Redox master's `desktop-minimal.toml` (which includes minimal.toml
+# which includes base.toml) and then layer on RustOS-specific packages.
 # =============================================================================
 
-# Include the base desktop set so we don't have to redeclare core packages.
-include = ["../desktop-minimal.toml"]
+# Include the desktop-minimal set (orbital, orbterm, orbutils + base)
+include = ["desktop-minimal.toml"]
 
 # -----------------------------------------------------------------------------
 # General image settings
@@ -19,59 +19,40 @@ include = ["../desktop-minimal.toml"]
 # Filesystem size in MiB — keep enough headroom for app installs.
 filesystem_size = 2048
 # Do not prompt if a source file is missing — fail fast in CI.
-autofiles = true
-# Optional: comment in to enable live mode (no install required).
-# live = true
+prompt = false
 
 # -----------------------------------------------------------------------------
-# Package selection — every package here must exist as a cookbook recipe at
-# https://github.com/redox-os/cookbook/tree/master/recipes/<name>
-# or under our own ./packages/ directory (which is added to the recipe search
-# path by scripts/apply-overlays.sh).
+# Package selection — every package here must exist as a recipe in
+# redox/recipes/<category>/<name>/recipe.toml
 # -----------------------------------------------------------------------------
 [packages]
-# --- Core kernel / boot / drivers (inherited, but pinned for clarity) -------
-drivers = {}
-initfs = {}
-kernel = {}
-bootloader = {}
-
-# --- Shell + prompt + core utilities ----------------------------------------
-fish = {}              # fish 4.0 — fully Rust since Dec 2024
-coreutils = {}         # Redox's Rust coreutils
-extrautils = {}
-userutils = {}
-command = {}           # `command` wrapper
-contain = {}           # Lightweight container helper
-
-# --- COSMIC applications (already ported to Redox in 0.9.0) -----------------
+# --- COSMIC applications (already ported to Redox in master) ---------------
 cosmic-files = {}
 cosmic-term = {}
 cosmic-edit = {}
+cosmic-icons = {}
 
-# --- Editors ----------------------------------------------------------------
-vi = {}
-# Helix is not yet a Redox recipe — see ROADMAP.md
+# --- Fonts + icons (required by desktop) ------------------------------------
+dejavu = {}
+freefont = {}
+hicolor-icon-theme = {}
 
-# --- Networking (wired only — see HARDWARE-SUPPORT.md) ---------------------
-netstack = {}
-netutils = {}
-# ion is the Redox-native shell; we keep it as a fallback.
-ion = {}
+# --- Misc desktop helpers ---------------------------------------------------
+file = {}
+patchelf = {}
+shared-mime-info = {}
 
 # --- RustOS-specific packages (recipes under ./packages/) -------------------
-rustos-welcome = {}            # First-run welcome wizard
-rustos-welcome-screen = {}     # Login greeter
-rustos-store = {}              # App store front-end
-rustos-boot-theme = {}          # Boot + login theming assets
-rustos-linux-compat = {}        # Linux binary compat layer (ELF loader + syscall shim)
-rustos-win-compat = {}          # Windows binary compat layer (PE loader + Win32 shim)
-rustos-driver-shim = {}         # Linux/Windows driver → Redox driver translator
-rustos-deception-ui = {}        # Familiar Windows/Linux command aliases
-rustos-browser = {}             # Built-in web browser (Servo wrapper)
-
-# --- Demonstrations / samples (so the live ISO feels alive) -----------------
-acid = {}
+# Note: copied to redox/recipes/dev/ by apply-overlays.sh
+rustos-welcome = {}
+rustos-welcome-screen = {}
+rustos-store = {}
+rustos-boot-theme = {}
+rustos-linux-compat = {}
+rustos-win-compat = {}
+rustos-driver-shim = {}
+rustos-deception-ui = {}
+rustos-browser = {}
 
 # -----------------------------------------------------------------------------
 # Filesystem layout overrides
@@ -103,14 +84,6 @@ data = """
  Built on the Redox microkernel. 100% Rust userspace.
 
  Type `help` for built-in commands.
-"""
-
-# Default shell for the default user (login uses `useradd` defaults elsewhere)
-[[files]]
-path = "/etc/passwd"
-data = """
-root::0:0:root:/home/root:/bin/ion
-rustos::1000:1000:RustOS User:/home/rustos:/bin/fish
 """
 
 # Branding file consumed by rustos-welcome
