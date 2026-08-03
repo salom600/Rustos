@@ -93,7 +93,8 @@ jobs:
             podman fuse genext2fs make m4 perl \
             qemu-system-x86 qemu-utils tar wget \
             autoconf autopoint bison build-essential flex gperf \
-            libfuse-dev libssl-dev pkg-config rsync unzip git ca-certificates
+            libfuse-dev libssl-dev pkg-config rsync unzip git ca-certificates \
+            nasm
 
       - name: Verify Podman
         run: podman --version && podman info --format '{{.Host.Security.Rootless}}'
@@ -162,21 +163,38 @@ jobs:
         run: ./podman_bootstrap.sh -d
 
       # -------------------------------------------------------------------
-      # cbindgen + cargo-config — Redox's mk/depends.mk requires cbindgen
-      # to be on PATH.  The podman bootstrap installs podman + apt deps but
-      # does NOT install cbindgen (it expects the host to provide it).
+      # Verify the .config still has PODMAN_BUILD=1 after bootstrap.
+      # podman_bootstrap.sh -d (dependencies-only) skips writing .config,
+      # so ours (which sets PODMAN_BUILD=1) should still be intact.
+      # If this check fails, our apply-overlays.sh is being too aggressive.
       # -------------------------------------------------------------------
-      - name: Install cbindgen (Redox build dep)
+      - name: Verify .config has PODMAN_BUILD=1
         run: |
-          # Rust toolchain was installed by podman_bootstrap.sh
-          source "$HOME/.cargo/env" 2>/dev/null || true
-          cargo install cbindgen --version 0.27.0 --locked || \
-          cargo install cbindgen --locked
+          echo "=== redox/.config contents ==="
+          cat redox/.config
+          if ! grep -q 'PODMAN_BUILD?=1' redox/.config; then
+            echo "::error::PODMAN_BUILD=1 missing from redox/.config"
+            echo "::error::This causes 'make all' to fail with 'nasm/cbindgen/just not found'"
+            exit 1
+          fi
+          echo "✅ PODMAN_BUILD=1 is set."
 
-      - name: Verify cbindgen
+      # -------------------------------------------------------------------
+      # cbindgen + nasm + just + cargo-config are NOT needed when
+      # PODMAN_BUILD=1 (mk/depends.mk skips these checks).  We install
+      # them anyway as a safety net in case PODMAN_BUILD=1 doesn't take
+      # effect for some reason.
+      # -------------------------------------------------------------------
+      - name: Install Rust host tools (safety net)
         run: |
           source "$HOME/.cargo/env" 2>/dev/null || true
-          cbindgen --version
+          # Install in parallel where possible; --locked for reproducibility
+          cargo install cbindgen --locked --quiet || true
+          cargo install just --locked --quiet || true
+          cargo install cargo-config --version 0.1.1 --locked --quiet || true
+          # nasm via apt (much faster than cargo)
+          sudo apt-get install -y --no-install-recommends nasm || true
+        continue-on-error: true   # Non-fatal — PODMAN_BUILD=1 should handle it
 
       # -------------------------------------------------------------------
       # Build!  CONFIG_NAME=rustos picks up our custom filesystem config.
