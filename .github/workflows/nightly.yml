@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout RustOS overlay repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Maximize disk space
         uses: easimon/maximize-build-space@v10
