@@ -113,7 +113,7 @@ jobs:
       # Re-runs of the same tag will be much faster.
       # -------------------------------------------------------------------
       - name: Cache Podman storage
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.local/share/containers
@@ -123,7 +123,7 @@ jobs:
             podman-redox-
 
       - name: Cache cookbook prefix
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             redox/cookbook/prefix
