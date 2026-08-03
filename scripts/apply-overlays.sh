@@ -125,19 +125,24 @@ if [ -f "${CONTAINERFILE}" ]; then
     echo "  Patched: FROM debian:bookworm -> FROM debian:trixie"
   fi
 
-  # Patch 2: append rustup install step (only if not already added)
-  if ! grep -q "Install rustup + Rust toolchain" "${CONTAINERFILE}"; then
+  # Patch 2: append rustup + cbindgen + nasm + just install step
+  # (Master's containerfile doesn't do this — it assumes the host's tools
+  #  get volume-mounted. That breaks on CI runners.)
+  if ! grep -q "Install rustup + Rust host tools" "${CONTAINERFILE}"; then
     cat >> "${CONTAINERFILE}" <<'RUSTUP_EOF'
 
-# Install rustup + Rust toolchain inside the container.
-# (Master's containerfile doesn't do this — it assumes the host's rustup
-#  gets volume-mounted. That breaks on CI runners where $HOME/.cargo/bin
-#  is not in the container's /root volume.)
+# Install rustup + Rust toolchain + host tools INSIDE the container.
+# (Master's containerfile doesn't do this — it assumes the host's rustup,
+#  cbindgen, nasm, just get volume-mounted via PATH. That breaks on CI
+#  runners where $HOME/.cargo/bin is not in the container's /root volume.)
+# nasm is already apt-installed above, but we ensure cbindgen + just
+# via cargo install.
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
         sh -s -- -y --default-toolchain nightly --profile minimal
 ENV PATH="/root/.cargo/bin:${PATH}"
+RUN /root/.cargo/bin/cargo install --locked cbindgen just
 RUSTUP_EOF
-    echo "  Patched: appended rustup install step"
+    echo "  Patched: appended rustup + cbindgen + just install step"
   fi
 
   echo "  First 3 lines of patched containerfile:"
