@@ -59,8 +59,10 @@ echo "==> [4/5] Build (make all)"
 make all CONFIG_NAME=rustos ARCH=x86_64
 PODMAN_USERNS=keep-id
 
-echo "==> [5/5] Build ISO (make iso)"
-make iso CONFIG_NAME=rustos ARCH=x86_64
+echo "==> [5/5] Build ISO (make live)"
+# Master's Makefile uses 'make live' (not 'make iso') to build the bootable
+# ISO. The output file is build/<arch>/redox-live.iso
+make live CONFIG_NAME=rustos ARCH=x86_64
 
 ISO=$(find "${REDOX_DIR}/build" -maxdepth 2 -name '*.iso' | head -n1)
 if [ -z "${ISO}" ]; then

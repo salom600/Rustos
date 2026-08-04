@@ -277,11 +277,14 @@ jobs:
           # Podman rootless needs this hint on some CI runners.
           PODMAN_USERNS: keep-id
 
-      - name: Build ISO (make iso)
+      - name: Build ISO (make live)
         working-directory: redox
         run: |
           source "$HOME/.cargo/env" 2>/dev/null || true
-          make iso CONFIG_NAME=rustos ARCH=x86_64
+          # Master's Makefile uses 'make live' to build the bootable ISO
+          # (not 'make iso' — that target doesn't exist in master).
+          # The output file is build/<arch>/redox-live.iso
+          make live CONFIG_NAME=rustos ARCH=x86_64
 
       # -------------------------------------------------------------------
       # Verify + checksum
@@ -290,10 +293,12 @@ jobs:
         id: iso
         run: |
           set -euo pipefail
-          # Redox writes the ISO to build/<arch>/harddrive.iso (or <config>.iso)
-          ISO=$(find redox/build -maxdepth 2 -name '*.iso' | head -n1)
+          # Master's 'make live' produces build/<arch>/redox-live.iso
+          # (not harddrive.iso). Look for any .iso file as a fallback.
+          ISO=$(find redox/build -maxdepth 2 -name '*.iso' 2>/dev/null | head -n1)
           if [ -z "$ISO" ]; then
             echo "::error::No ISO produced!"
+            echo "Contents of redox/build/x86_64/:"
             ls -la redox/build/x86_64/ || true
             exit 1
           fi
